@@ -1,0 +1,124 @@
+---
+title: "k-means-clustR"
+output: html_document
+date: "2026-06-10"
+---
+## SETUP
+
+```{r setup, include=FALSE}
+# Setup
+knitr::opts_chunk$set(echo = TRUE)
+
+# Further colors
+ftr_lt_blue <- "#10cee8"
+ftr_md_blue <- "#095fbf"
+ftr_dk_blue <- "#0f0f2a"
+ftr_mint <- "#00f1a1"
+ftr_red <- "#f63241"
+ftr_lt_grey <- "#e3e9f8"
+ftr_grey <- "#8993ad"
+ftr_bluegrey <- "#3f496d"
+
+# Load packages
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(dplyr, ggplot2, tidyr, scales, readr)
+
+# Read in data
+airbnb <- read.csv("./listings.csv") %>%
+  mutate(price = parse_number(price))
+
+```
+
+## STEP 1: EDA - Variable Relationships
+
+```{r}
+
+airbnb %>%
+  select(price, minimum_nights, number_of_reviews) %>%
+  cor(use = "pairwise.complete.obs") %>%
+  round(2)
+
+```
+
+## STEP 2: Normalization
+
+```{r}
+
+airbnb[, c("price", "number_of_reviews")] = scale(airbnb[, c("price", "number_of_reviews")])
+
+```
+
+## STEP 3: Run n times to determine optimal number of clusters
+
+```{r}
+
+# Decide how many clusters to look at
+n_clusters <- 10
+
+# Initialize total within sum of squares error: wss
+wss <- numeric(n_clusters)
+
+set.seed(123)
+
+# Look over 1 to n possible clusters
+for (i in 1:n_clusters) {
+  # Fit the model: km.out
+  km.out <- kmeans(airbnb_2cols, centers = i, nstart = 20)
+  # Save the within cluster sum of squares
+  wss[i] <- km.out$tot.withinss
+}
+
+# Produce a scree plot
+wss_df <- tibble(clusters = 1:n_clusters, wss = wss)
+ 
+scree_plot <- ggplot(wss_df, aes(x = clusters, y = wss, group = 1)) +
+    geom_point(size = 4)+
+    geom_line(color = ftr_dk_blue) +
+    scale_x_continuous(breaks = c(2, 4, 6, 8, 10)) +
+    geom_hline(
+            yintercept = wss, 
+            linetype = 'dashed', 
+            col = ftr_grey
+        ) +
+    theme_minimal() +
+    theme(
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_blank(),
+      legend.title = element_blank(),
+      axis.title = element_blank(),
+      axis.text.y = element_blank()
+    ) +
+    labs(
+      title = "WSS by Number of Clusters"
+    )
+scree_plot
+```
+
+## STEP 4: Run model optimal number of clusters
+
+```{r}
+
+# Select number of clusters
+k <- 3
+set.seed(123)
+
+# Build model with k clusters: km.out
+km.out <- kmeans(airbnb_2cols, centers = k, nstart = 20)
+km.out
+
+```
+## STEP 5: Visualize clusters
+
+```{r}
+
+airbnb_2cols$cluster_id <- factor(km.out$cluster)
+ggplot(airbnb_2cols, aes(number_of_reviews, price, color = cluster_id)) +
+    geom_point(alpha = 0.25) +
+    xlab("Number of reviews") +
+    ylab("Price")
+
+```
+
+
+## RESOURCES
+> https://www.datacamp.com/tutorial/k-means-clustering-r
